@@ -16,6 +16,7 @@ export interface ProcessedImage {
   convertedSizeKB: number | null;
   convertedWidth: number | null;
   convertedHeight: number | null;
+  convertedFormat: string | null;
   finalQuality: number;
   wasResized: boolean;
   status: "pending" | "processing" | "done" | "error";
@@ -82,6 +83,7 @@ export async function processImage(
   height: number;
   quality: number;
   wasResized: boolean;
+  format: string;
 }> {
   const originalUrl = URL.createObjectURL(file);
   const img = await loadImage(originalUrl);
@@ -93,13 +95,28 @@ export async function processImage(
     settings.maxDimension,
   );
 
+  const maxSizeBytes = settings.maxFileSizeKB * 1024;
+
+  // 리사이징도 불필요하고 용량도 이미 충족하면 변환 없이 원본 반환
+  if (!resized && file.size <= maxSizeBytes) {
+    const originalUrl = URL.createObjectURL(file);
+    return {
+      convertedUrl: originalUrl,
+      sizeKB: Math.round(file.size / 1024),
+      width,
+      height,
+      quality: 1.0,
+      wasResized: false,
+      format: file.type.split("/")[1]?.toUpperCase() ?? "ORIGINAL",
+    };
+  }
+
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d")!;
   ctx.drawImage(img, 0, 0, width, height);
 
-  const maxSizeBytes = settings.maxFileSizeKB * 1024;
   const minQuality = settings.maxQuality;
   // PNG doesn't support quality, use jpeg for compression loop
   const compressMime = "image/jpeg";
@@ -126,6 +143,7 @@ export async function processImage(
     height,
     quality,
     wasResized: resized,
+    format: "JPEG",
   };
 }
 

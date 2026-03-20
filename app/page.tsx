@@ -54,6 +54,7 @@ export default function Home() {
           convertedSizeKB: null,
           convertedWidth: null,
           convertedHeight: null,
+          convertedFormat: null,
           finalQuality: currentSettings.maxQuality,
           wasResized: false,
           status: "pending" as const,
@@ -74,6 +75,7 @@ export default function Home() {
           convertedSizeKB: result.sizeKB,
           convertedWidth: result.width,
           convertedHeight: result.height,
+          convertedFormat: result.format,
           finalQuality: result.quality,
           wasResized: result.wasResized,
         });
