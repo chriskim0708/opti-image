@@ -77,8 +77,9 @@ export default function Home() {
           finalQuality: result.quality,
           wasResized: result.wasResized,
         });
-      } catch {
-        patchImage(ni.id, { status: "error", errorMessage: "처리 중 오류가 발생했습니다." });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "처리 중 오류가 발생했습니다.";
+        patchImage(ni.id, { status: "error", errorMessage: message });
       }
     }
   };

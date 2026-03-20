@@ -89,9 +89,6 @@ export default function ImageCompareCanvas({ image }: ImageCompareCanvasProps) {
                 처리 중
               </span>
             )}
-            {image.status === "error" && (
-              <span className="text-xs text-red-500">{image.errorMessage ?? "오류 발생"}</span>
-            )}
           </div>
         </div>
 
@@ -136,12 +133,19 @@ export default function ImageCompareCanvas({ image }: ImageCompareCanvasProps) {
           <div className="p-3 flex flex-col gap-2">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">변환됨</p>
             <div
-              className={`bg-gray-50 rounded-lg overflow-hidden flex items-center justify-center min-h-40 relative group ${image.convertedUrl ? "cursor-zoom-in" : ""}`}
+              className={`bg-gray-50 rounded-lg overflow-hidden flex items-center justify-center min-h-40 relative group ${image.convertedUrl ? "cursor-zoom-in" : image.status === "error" ? "border border-red-200 bg-red-50" : ""}`}
               onClick={() => {
                 if (image.convertedUrl) setLightbox({ src: image.convertedUrl, label: "변환됨" });
               }}
             >
-              {image.convertedUrl ? (
+              {image.status === "error" ? (
+                <div className="p-4 flex flex-col items-center gap-2 text-center">
+                  <svg className="w-8 h-8 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126z" />
+                  </svg>
+                  <p className="text-xs text-red-500 leading-relaxed">{image.errorMessage ?? "오류 발생"}</p>
+                </div>
+              ) : image.convertedUrl ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -162,6 +166,7 @@ export default function ImageCompareCanvas({ image }: ImageCompareCanvasProps) {
                   {image.status === "processing" ? "변환 중..." : "대기 중"}
                 </div>
               )}
+
             </div>
             {image.convertedUrl && (
               <div className="text-xs text-gray-500 space-y-0.5">
