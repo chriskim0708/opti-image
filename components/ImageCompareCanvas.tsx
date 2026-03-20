@@ -95,24 +95,33 @@ export default function ImageCompareCanvas({ image }: ImageCompareCanvasProps) {
     src: string;
     label: string;
   } | null>(null);
-  const [estimatedKB, setEstimatedKB] = useState<number | null>(null);
+  const [asyncEstimatedKB, setAsyncEstimatedKB] = useState<number | null>(null);
+
+  const originalFormat = image.originalFile.type.split("/")[1]?.toLowerCase();
+  const skipReencode =
+    !image.wasResized &&
+    image.convertedFormat?.toLowerCase() === originalFormat &&
+    downloadFormat === originalFormat;
+
+  // skipReencode 시엔 실제 파일 크기를 직접 사용, 그 외엔 canvas 재인코딩 추정값 사용
+  const estimatedKB = skipReencode ? image.convertedSizeKB : asyncEstimatedKB;
 
   useEffect(() => {
-    if (!image.convertedUrl) return;
+    if (!image.convertedUrl || skipReencode) return;
     let cancelled = false;
     estimateSize(image.convertedUrl, downloadFormat).then((kb) => {
-      if (!cancelled) setEstimatedKB(kb);
+      if (!cancelled) setAsyncEstimatedKB(kb);
     });
     return () => {
       cancelled = true;
     };
-  }, [image.convertedUrl, downloadFormat]);
+  }, [image.convertedUrl, downloadFormat, skipReencode]);
 
   const baseName = image.originalFile.name.replace(/\.[^/.]+$/, "");
 
   const handleDownload = () => {
     if (!image.convertedUrl) return;
-    downloadImage(image.convertedUrl, `${baseName}_optimized`, downloadFormat);
+    downloadImage(image.convertedUrl, `${baseName}_optimized`, downloadFormat, skipReencode);
   };
 
   return (

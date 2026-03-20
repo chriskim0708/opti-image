@@ -151,7 +151,19 @@ export async function downloadImage(
   url: string,
   filename: string,
   format: "png" | "jpeg",
+  skipReencode = false,
 ): Promise<void> {
+  // 변환이 없었고 동일 포맷으로 다운로드하는 경우 canvas 재인코딩 없이 직접 다운로드
+  if (skipReencode) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${filename}.${format}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    return;
+  }
+
   const img = await loadImage(url);
   const canvas = document.createElement("canvas");
   canvas.width = img.naturalWidth;
