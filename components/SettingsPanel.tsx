@@ -27,7 +27,7 @@ export default function SettingsPanel({
             type="number"
             min={1}
             max={50}
-            value={settings.maxFileCount}
+            value={settings.maxFileCount || ""}
             onChange={(e) => update("maxFileCount", Number(e.target.value))}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
@@ -41,7 +41,7 @@ export default function SettingsPanel({
             type="number"
             min={10}
             max={102400}
-            value={settings.maxFileSizeKB}
+            value={settings.maxFileSizeKB || ""}
             onChange={(e) => update("maxFileSizeKB", Number(e.target.value))}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
@@ -55,7 +55,7 @@ export default function SettingsPanel({
             type="number"
             min={100}
             max={10000}
-            value={settings.maxDimension}
+            value={settings.maxDimension || ""}
             onChange={(e) => update("maxDimension", Number(e.target.value))}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
