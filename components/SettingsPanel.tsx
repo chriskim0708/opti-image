@@ -62,17 +62,20 @@ export default function SettingsPanel({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-            최대 품질 (0.1 ~ 1.0)
+          <label
+            className="text-xs font-medium text-gray-500 uppercase tracking-wide"
+            title="목표 용량을 맞추려 품질을 낮출 때의 하한값입니다."
+          >
+            최소 품질 (0.1 ~ 1.0)
           </label>
           <div className="flex items-center gap-2">
             <button
               onClick={() =>
                 update(
-                  "maxQuality",
+                  "minQuality",
                   Math.max(
                     0.1,
-                    Math.round((settings.maxQuality - 0.1) * 10) / 10,
+                    Math.round((settings.minQuality - 0.1) * 10) / 10,
                   ),
                 )
               }
@@ -85,20 +88,20 @@ export default function SettingsPanel({
               min={0.1}
               max={1.0}
               step={0.1}
-              value={settings.maxQuality}
+              value={settings.minQuality}
               onChange={(e) => {
                 const v = Math.round(parseFloat(e.target.value) * 10) / 10;
-                if (v >= 0.1 && v <= 1.0) update("maxQuality", v);
+                if (v >= 0.1 && v <= 1.0) update("minQuality", v);
               }}
               className="border border-gray-300 rounded-lg px-2 py-2 text-sm text-center text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 w-16"
             />
             <button
               onClick={() =>
                 update(
-                  "maxQuality",
+                  "minQuality",
                   Math.min(
                     1.0,
-                    Math.round((settings.maxQuality + 0.1) * 10) / 10,
+                    Math.round((settings.minQuality + 0.1) * 10) / 10,
                   ),
                 )
               }

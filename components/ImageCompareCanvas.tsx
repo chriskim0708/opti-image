@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ProcessedImage, downloadImage } from "@/lib/imageProcessor";
+import {
+  ProcessedImage,
+  downloadImage,
+  encodeForDownload,
+} from "@/lib/imageProcessor";
 
 interface ImageCompareCanvasProps {
   image: ProcessedImage;
@@ -66,29 +70,6 @@ function Lightbox({ src, label, onClose }: LightboxProps) {
   );
 }
 
-async function estimateSize(
-  url: string,
-  format: "png" | "jpeg",
-): Promise<number> {
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = reject;
-    el.src = url;
-  });
-  const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  canvas.getContext("2d")!.drawImage(img, 0, 0);
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(Math.round(blob.size / 1024)) : reject()),
-      format === "png" ? "image/png" : "image/jpeg",
-      format === "jpeg" ? 0.92 : undefined,
-    );
-  });
-}
-
 export default function ImageCompareCanvas({ image }: ImageCompareCanvasProps) {
   const [downloadFormat, setDownloadFormat] = useState<"png" | "jpeg">("jpeg");
   const [lightbox, setLightbox] = useState<{
@@ -97,11 +78,8 @@ export default function ImageCompareCanvas({ image }: ImageCompareCanvasProps) {
   } | null>(null);
   const [asyncEstimatedKB, setAsyncEstimatedKB] = useState<number | null>(null);
 
-  const originalFormat = image.originalFile.type.split("/")[1]?.toLowerCase();
-  const skipReencode =
-    !image.wasResized &&
-    image.convertedFormat?.toLowerCase() === originalFormat &&
-    downloadFormat === originalFormat;
+  // 변환 결과가 이미 요청한 포맷이면 재인코딩 없이 그대로 내려받는다
+  const skipReencode = downloadFormat === image.convertedFormat?.toLowerCase();
 
   // skipReencode 시엔 실제 파일 크기를 직접 사용, 그 외엔 canvas 재인코딩 추정값 사용
   const estimatedKB = skipReencode ? image.convertedSizeKB : asyncEstimatedKB;
@@ -109,19 +87,27 @@ export default function ImageCompareCanvas({ image }: ImageCompareCanvasProps) {
   useEffect(() => {
     if (!image.convertedUrl || skipReencode) return;
     let cancelled = false;
-    estimateSize(image.convertedUrl, downloadFormat).then((kb) => {
-      if (!cancelled) setAsyncEstimatedKB(kb);
-    });
+    encodeForDownload(image.convertedUrl, downloadFormat, image.settings).then(
+      (blob) => {
+        if (!cancelled) setAsyncEstimatedKB(Math.round(blob.size / 1024));
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [image.convertedUrl, downloadFormat, skipReencode]);
+  }, [image.convertedUrl, downloadFormat, skipReencode, image.settings]);
 
   const baseName = image.originalFile.name.replace(/\.[^/.]+$/, "");
 
   const handleDownload = () => {
     if (!image.convertedUrl) return;
-    downloadImage(image.convertedUrl, `${baseName}_optimized`, downloadFormat, skipReencode);
+    downloadImage(
+      image.convertedUrl,
+      `${baseName}_optimized`,
+      downloadFormat,
+      image.settings,
+      skipReencode,
+    );
   };
 
   return (

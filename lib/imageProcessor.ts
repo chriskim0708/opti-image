@@ -1,7 +1,8 @@
 export interface ImageSettings {
   maxFileSizeKB: number;
   maxDimension: number;
-  maxQuality: number;
+  /** 목표 용량을 맞추려 품질을 낮출 때의 하한. 이 값 아래로는 내리지 않는다. */
+  minQuality: number;
   maxFileCount: number;
 }
 
@@ -19,6 +20,8 @@ export interface ProcessedImage {
   convertedFormat: string | null;
   finalQuality: number;
   wasResized: boolean;
+  /** 이 이미지를 처리한 시점의 설정. 다운로드 재인코딩도 같은 기준을 따른다. */
+  settings: ImageSettings;
   status: "pending" | "processing" | "done" | "error";
   errorMessage?: string;
 }
@@ -26,7 +29,7 @@ export interface ProcessedImage {
 export const DEFAULT_SETTINGS: ImageSettings = {
   maxFileSizeKB: 1000,
   maxDimension: 1920,
-  maxQuality: 0.9,
+  minQuality: 0.9,
   maxFileCount: 5,
 };
 
@@ -73,6 +76,24 @@ function canvasToBlob(
   });
 }
 
+// 품질을 1.0부터 0.1씩 낮춰가며 목표 용량 이하를 찾는다.
+// 하한까지 낮춰도 목표를 못 맞추면 하한 품질 결과를 그대로 반환한다(판단은 호출부 몫).
+async function compressToTarget(
+  canvas: HTMLCanvasElement,
+  maxSizeBytes: number,
+  minQuality: number,
+): Promise<{ blob: Blob; quality: number }> {
+  let quality = 1.0;
+  let blob = await canvasToBlob(canvas, "image/jpeg", quality);
+
+  while (blob.size > maxSizeBytes && quality > minQuality) {
+    quality = Math.round((quality - 0.1) * 10) / 10;
+    blob = await canvasToBlob(canvas, "image/jpeg", quality);
+  }
+
+  return { blob, quality };
+}
+
 export async function processImage(
   file: File,
   settings: ImageSettings,
@@ -117,21 +138,16 @@ export async function processImage(
   const ctx = canvas.getContext("2d")!;
   ctx.drawImage(img, 0, 0, width, height);
 
-  const minQuality = settings.maxQuality;
   // PNG doesn't support quality, use jpeg for compression loop
-  const compressMime = "image/jpeg";
-
-  let quality = 1.0;
-  let blob = await canvasToBlob(canvas, compressMime, quality);
-
-  while (blob.size > maxSizeBytes && quality > minQuality) {
-    quality = Math.round((quality - 0.1) * 10) / 10;
-    blob = await canvasToBlob(canvas, compressMime, quality);
-  }
+  const { blob, quality } = await compressToTarget(
+    canvas,
+    maxSizeBytes,
+    settings.minQuality,
+  );
 
   if (blob.size > maxSizeBytes) {
     throw new Error(
-      `설정된 최소 품질(${minQuality})까지 낮춰도 목표 용량(${settings.maxFileSizeKB}KB)을 초과합니다. (현재 ${Math.round(blob.size / 1024)}KB)`
+      `설정된 최소 품질(${settings.minQuality})까지 낮춰도 목표 용량(${settings.maxFileSizeKB}KB)을 초과합니다. (현재 ${Math.round(blob.size / 1024)}KB)`
     );
   }
 
@@ -147,13 +163,43 @@ export async function processImage(
   };
 }
 
+/**
+ * 변환 결과를 요청한 포맷으로 다시 인코딩한다.
+ * JPEG는 변환 때와 같은 규칙(목표 용량 + 품질 하한)을 적용하므로
+ * 예상 용량과 실제 다운로드 결과가 어긋나지 않는다.
+ */
+export async function encodeForDownload(
+  url: string,
+  format: "png" | "jpeg",
+  settings: ImageSettings,
+): Promise<Blob> {
+  const img = await loadImage(url);
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  canvas.getContext("2d")!.drawImage(img, 0, 0);
+
+  // PNG는 무손실이라 품질 개념이 없다
+  if (format === "png") {
+    return canvasToBlob(canvas, "image/png", 1);
+  }
+
+  const { blob } = await compressToTarget(
+    canvas,
+    settings.maxFileSizeKB * 1024,
+    settings.minQuality,
+  );
+  return blob;
+}
+
 export async function downloadImage(
   url: string,
   filename: string,
   format: "png" | "jpeg",
+  settings: ImageSettings,
   skipReencode = false,
 ): Promise<void> {
-  // 변환이 없었고 동일 포맷으로 다운로드하는 경우 canvas 재인코딩 없이 직접 다운로드
+  // 변환 결과가 이미 요청한 포맷인 경우 canvas 재인코딩 없이 직접 다운로드
   if (skipReencode) {
     const a = document.createElement("a");
     a.href = url;
@@ -164,17 +210,7 @@ export async function downloadImage(
     return;
   }
 
-  const img = await loadImage(url);
-  const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext("2d")!;
-  ctx.drawImage(img, 0, 0);
-
-  const mimeType = format === "png" ? "image/png" : "image/jpeg";
-  const quality = format === "jpeg" ? 0.92 : undefined;
-
-  const blob = await canvasToBlob(canvas, mimeType, quality ?? 1);
+  const blob = await encodeForDownload(url, format, settings);
   const blobUrl = URL.createObjectURL(blob);
 
   const a = document.createElement("a");

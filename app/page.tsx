@@ -55,8 +55,9 @@ export default function Home() {
           convertedWidth: null,
           convertedHeight: null,
           convertedFormat: null,
-          finalQuality: currentSettings.maxQuality,
+          finalQuality: currentSettings.minQuality,
           wasResized: false,
+          settings: currentSettings,
           status: "pending" as const,
         };
       })
